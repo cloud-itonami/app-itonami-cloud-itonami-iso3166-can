@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-can
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.canmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-can")
+  (:iri-base "https://itonami.cloud/ns/can-market-entry-compliance#")
+
+  (class :can-market-entry-compliance/StatutoryObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:can-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :can-market-entry-compliance/entityId)
+    (:required [:can-market-entry-compliance/entityId :can-market-entry-compliance/iso3Code :can-market-entry-compliance/statuteCategory :can-market-entry-compliance/obligationText :can-market-entry-compliance/sourceUrl :can-market-entry-compliance/retrievedAt :can-market-entry-compliance/isHardFlag])
+    (:invariant "Every entry must cite a source URL that was actually fetched and read on :statute/retrieved-at; summaries state only what the cited source c")
+    (:meaning "Source of truth for statute catalog entries keyed by uppercase ISO3, mirroring statute.facts in src/statute/facts.kotoba."))
+
+  (class :can-market-entry-compliance/RegionalCultureEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:can-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :can-market-entry-compliance/entityId)
+    (:required [:can-market-entry-compliance/entityId :can-market-entry-compliance/iso3Code :can-market-entry-compliance/cultureCategory :can-market-entry-compliance/itemName :can-market-entry-compliance/summaryText :can-market-entry-compliance/sourceUrl :can-market-entry-compliance/retrievedAt])
+    (:invariant "An item not in culture.facts/catalog has no spec-basis — never fabricate one. Every entry cites a source URL actually fetched and read on :c")
+    (:meaning "Country-level regional-culture catalog source of truth in src/culture/facts.kotoba, keyed by uppercase ISO3."))
+
+  (class :can-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:can-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :can-market-entry-compliance/entityId)
+    (:required [:can-market-entry-compliance/entityId :can-market-entry-compliance/phaseName :can-market-entry-compliance/phaseOrder :can-market-entry-compliance/isActive :can-market-entry-compliance/startedAt :can-market-entry-compliance/completedAt])
+    (:invariant "Flagship HARD flag ca-presence-missing and tax HARD flag bn-unverified must be evaluated on every governor cycle; enforcement is binary — ei")
+    (:meaning "Governor contract in src/marketentry/governor.kotoba enforcing HARD and tax compliance flags for the CAN market-entry actor."))
+
+  (class :can-market-entry-compliance/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:can-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :can-market-entry-compliance/entityId)
+    (:required [:can-market-entry-compliance/entityId :can-market-entry-compliance/governorName :can-market-entry-compliance/hardFlagCount :can-market-entry-compliance/taxFlagCount :can-market-entry-compliance/lastEvaluatedAt :can-market-entry-compliance/isEnforcing])
+    (:invariant "Phases must be completed in order; a phase cannot be activated until its predecessor is completed. No phase may be skipped.")
+    (:meaning "Phase lifecycle model in src/marketentry/phase.kotoba governing sequential progression through market-entry compliance gates."))
+
+  (class :can-market-entry-compliance/ProcurementRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:can-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :can-market-entry-compliance/entityId)
+    (:required [:can-market-entry-compliance/entityId :can-market-entry-compliance/registrantName :can-market-entry-compliance/registrationDate :can-market-entry-compliance/registryStatus :can-market-entry-compliance/indigenousStrategyAccess])
+    (:invariant "All state mutations must go through the store's append-only event log; direct writes to the store are forbidden. The store is the single sou")
+    (:meaning "Datomic-style store seam in src/marketentry/store.kotoba providing event-log read/append helpers for the market-entry actor."))
+
+  (class :can-market-entry-compliance/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:can-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :can-market-entry-compliance/entityId)
+    (:required [:can-market-entry-compliance/entityId :can-market-entry-compliance/actionDescription :can-market-entry-compliance/actorId :can-market-entry-compliance/occurredAt :can-market-entry-compliance/dagCborHash :can-market-entry-compliance/isVerified])
+    (:invariant "A registrant must have a valid registrationDate and registryStatus of 'active' to participate in procurement phases. Indigenous strategy acc")
+    (:meaning "Registry facts in src/marketentry/registry.kotoba tracking entities registered for Canadian public-sector procurement."))
+
+  (relation :can-market-entry-compliance/statutoryObligationForCountry
+    (:from :can-market-entry-compliance/StatutoryObligation)
+    (:to :can-market-entry-compliance/RegionalCultureEntry)
+    (:foreign-key :can-market-entry-compliance/entityId))
+
+  (relation :can-market-entry-compliance/governorEnforcesObligation
+    (:from :can-market-entry-compliance/ComplianceGovernor)
+    (:to :can-market-entry-compliance/StatutoryObligation)
+    (:foreign-key :can-market-entry-compliance/entityId))
+
+  (relation :can-market-entry-compliance/phaseTracksObligation
+    (:from :can-market-entry-compliance/MarketEntryPhase)
+    (:to :can-market-entry-compliance/StatutoryObligation)
+    (:foreign-key :can-market-entry-compliance/entityId))
+
+  (relation :can-market-entry-compliance/registryPhaseProgression
+    (:from :can-market-entry-compliance/ProcurementRegistry)
+    (:to :can-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :can-market-entry-compliance/entityId))
+
+  (relation :can-market-entry-compliance/auditLedgerRecordsGovernor
+    (:from :can-market-entry-compliance/AuditLedgerEntry)
+    (:to :can-market-entry-compliance/ComplianceGovernor)
+    (:foreign-key :can-market-entry-compliance/entityId))
+
+  (action :can-market-entry-compliance/verify-statutory-source
+    (:target :can-market-entry-compliance/StatutoryObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Re-fetches and verifies the cited source URL for a statutory obligation, updating retrievedAt and confirming the obligation text matches the source."))
+
+  (action :can-market-entry-compliance/evaluate-governor-flags
+    (:target :can-market-entry-compliance/ComplianceGovernor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Runs a full governor evaluation cycle, checking all HARD flags (ca-presence-missing, bn-unverified) and tax flags against current statutory obligations."))
+
+  (action :can-market-entry-compliance/advance-market-entry-phase
+    (:target :can-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions a market-entry phase from active to completed and activates the next phase in the lifecycle sequence."))
+
+  (action :can-market-entry-compliance/register-procurement-entity
+    (:target :can-market-entry-compliance/ProcurementRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new procurement registry entry for an entity seeking access to Canadian public-sector procurement, including indigenous strategy access evaluation."))
+
+  (action :can-market-entry-compliance/seal-audit-ledger-entry
+    (:target :can-market-entry-compliance/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Computes the DAG-CBOR hash of an audit entry payload and marks it as cryptographically verified for the audit-ledger."))
+
+)
